@@ -12,7 +12,7 @@ plugins {
 
 group = "com.github.holepunchto"
 
-version = System.getenv("VERSION") ?: "0.3.0"
+version = System.getenv("VERSION") ?: "0.3.1"
 
 kotlin {
   explicitApi()
