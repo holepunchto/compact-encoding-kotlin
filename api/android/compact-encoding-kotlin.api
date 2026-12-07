@@ -1,3 +1,7 @@
+public final class to/holepunch/compactEncoding/ArrayKt {
+	public static final fun array (Lto/holepunch/compactEncoding/Codec;)Lto/holepunch/compactEncoding/Codec;
+}
+
 public final class to/holepunch/compactEncoding/BoolKt {
 	public static final fun getBool ()Lto/holepunch/compactEncoding/Codec;
 }
@@ -25,12 +29,26 @@ public final class to/holepunch/compactEncoding/DecodingException : to/holepunch
 	public fun <init> (Ljava/lang/String;)V
 }
 
+public final class to/holepunch/compactEncoding/FloatKt {
+	public static final fun getFloat32 ()Lto/holepunch/compactEncoding/Codec;
+	public static final fun getFloat64 ()Lto/holepunch/compactEncoding/Codec;
+}
+
 public final class to/holepunch/compactEncoding/IntegerKt {
 	public static final fun getInt ()Lto/holepunch/compactEncoding/Codec;
+	public static final fun getInt16 ()Lto/holepunch/compactEncoding/Codec;
+	public static final fun getInt32 ()Lto/holepunch/compactEncoding/Codec;
+	public static final fun getInt64 ()Lto/holepunch/compactEncoding/Codec;
+	public static final fun getInt8 ()Lto/holepunch/compactEncoding/Codec;
 	public static final fun getUint ()Lto/holepunch/compactEncoding/Codec;
 	public static final fun getUint16 ()Lto/holepunch/compactEncoding/Codec;
 	public static final fun getUint32 ()Lto/holepunch/compactEncoding/Codec;
 	public static final fun getUint64 ()Lto/holepunch/compactEncoding/Codec;
+	public static final fun getUint8 ()Lto/holepunch/compactEncoding/Codec;
+}
+
+public final class to/holepunch/compactEncoding/RecordKt {
+	public static final fun record (Lto/holepunch/compactEncoding/Codec;Lto/holepunch/compactEncoding/Codec;)Lto/holepunch/compactEncoding/Codec;
 }
 
 public final class to/holepunch/compactEncoding/State {

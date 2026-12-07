@@ -27,7 +27,6 @@ private fun read(path: String): JsonElement =
 private val unsupported =
   mapOf(
     "any" to "not ported yet",
-    "array-uint" to "not ported yet",
     "arraybuffer" to "not ported yet",
     "ascii" to "not ported yet",
     "base64" to "not ported yet",
@@ -46,25 +45,19 @@ private val unsupported =
     "fixed-32" to "not ported yet",
     "fixed-64" to "not ported yet",
     "fixed-8" to "not ported yet",
-    "float32" to "not ported yet",
     "float32array" to "not ported yet",
-    "float64" to "not ported yet",
     "float64array" to "not ported yet",
     "frame-uint" to "not ported yet",
     "hex" to "not ported yet",
-    "int16" to "not ported yet",
     "int16array" to "not ported yet",
     "int16be" to "not ported yet",
     "int24" to "not ported yet",
-    "int32" to "not ported yet",
     "int32array" to "not ported yet",
     "int32be" to "not ported yet",
     "int40" to "not ported yet",
     "int48" to "not ported yet",
     "int56" to "not ported yet",
-    "int64" to "not ported yet",
     "int64be" to "not ported yet",
-    "int8" to "not ported yet",
     "int8array" to "not ported yet",
     "intbe" to "not ported yet",
     "ip" to "not ported yet",
@@ -80,7 +73,6 @@ private val unsupported =
     "optionalBuffer" to "not ported yet",
     "port" to "not ported yet",
     "raw" to "not ported yet",
-    "record-utf8-uint" to "not ported yet",
     "string" to "not ported yet",
     "stringRecord" to "not ported yet",
     "ucs2" to "not ported yet",
@@ -93,7 +85,6 @@ private val unsupported =
     "uint48" to "not ported yet",
     "uint56" to "not ported yet",
     "uint64be" to "not ported yet",
-    "uint8" to "not ported yet",
     "uint8array" to "not ported yet",
     "uintbe" to "not ported yet",
     "utf16le" to "not ported yet",
@@ -114,6 +105,18 @@ private fun unsigned(element: JsonElement, bits: Int): ULong? =
 private fun signed(element: JsonElement): Long? =
   integer(element)?.takeIf { it.bitLength() < 64 }?.toLong()
 
+private fun signed(element: JsonElement, bits: Int): Long? =
+  integer(element)?.takeIf { it.bitLength() < bits }?.toLong()
+
+private fun float(element: JsonElement): Double = element.jsonPrimitive.content.toDouble()
+
+private fun pairs(element: JsonElement): List<Pair<String, JsonElement>> =
+  if (element is JsonObject) element.toList()
+  else element.jsonArray.map { it.jsonArray[0].jsonPrimitive.content to it.jsonArray[1] }
+
+private fun <T> all(values: List<T?>): List<T>? =
+  if (values.any { it == null }) null else values.map { it!! }
+
 private fun string(element: JsonElement): String =
   (element as? JsonObject)
     ?.getValue("units")
@@ -126,8 +129,32 @@ private val adapters: Map<String, Adapter<*>> =
     "bool" to Adapter(bool, { it.jsonPrimitive.booleanOrNull }, { it.toString() }),
     "buffer" to
       Adapter(buffer, { it.jsonPrimitive.content.hexToByteArray() }, { it.toHexString() }),
+    "array-uint" to
+      Adapter(
+        array(uint),
+        { all(it.jsonArray.map { element -> unsigned(element, 64) }) },
+        { it.joinToString() },
+      ),
+    "float32" to Adapter(float32, { float(it).toFloat() }, { it.toDouble().toString() }),
+    "float64" to Adapter(float64, { float(it) }, { it.toString() }),
     "int" to Adapter(int, { signed(it) }, { it.toString() }),
+    "int8" to Adapter(int8, { signed(it, 8)?.toByte() }, { it.toString() }),
+    "int16" to Adapter(int16, { signed(it, 16)?.toShort() }, { it.toString() }),
+    "int32" to Adapter(int32, { signed(it, 32)?.toInt() }, { it.toString() }),
+    "int64" to Adapter(int64, { signed(it, 64) }, { it.toString() }),
+    "record-utf8-uint" to
+      Adapter(
+        record(utf8, uint),
+        { element ->
+          pairs(element)
+            .map { (key, value) -> unsigned(value, 64)?.let { key to it } }
+            .let(::all)
+            ?.toMap()
+        },
+        { it.toString() },
+      ),
     "uint" to Adapter(uint, { unsigned(it, 64) }, { it.toString() }),
+    "uint8" to Adapter(uint8, { unsigned(it, 8)?.toUByte() }, { it.toString() }),
     "uint16" to Adapter(uint16, { unsigned(it, 16)?.toUShort() }, { it.toString() }),
     "uint32" to Adapter(uint32, { unsigned(it, 32)?.toUInt() }, { it.toString() }),
     "uint64" to Adapter(uint64, { unsigned(it, 64) }, { it.toString() }),
@@ -145,7 +172,9 @@ private fun <T> outcome(adapter: Adapter<T>, input: JsonObject): Map<String, Str
     val state = State(it.jsonPrimitive.content.hexToByteArray())
     return try {
       val decoded = adapter.codec.decode(state)
-      mapOf("decodes" to adapter.show(decoded), "read" to state.start.toString())
+      val answer = mapOf("decodes" to adapter.show(decoded), "read" to state.start.toString())
+      if (isNaN(decoded)) answer + ("bits" to encode(adapter.codec, decoded).toHexString())
+      else answer
     } catch (e: DecodingException) {
       mapOf("rejects" to "true")
     }
@@ -154,9 +183,14 @@ private fun <T> outcome(adapter: Adapter<T>, input: JsonObject): Map<String, Str
   return mapOf("hex" to encode(adapter.codec, value).toHexString())
 }
 
+private fun isNaN(value: Any?): Boolean =
+  (value is Float && value.isNaN()) || (value is Double && value.isNaN())
+
 class CorpusTest {
+  // The fixed-width types of Kotlin cannot hold a value past their width to truncate.
   private val unrepresentable =
-    read("unrepresentable.json").jsonArray.map { it.jsonPrimitive.content }
+    read("unrepresentable.json").jsonArray.map { it.jsonPrimitive.content } +
+      "fixed-width-truncates-high-bytes"
 
   @TestFactory
   fun corpus(): List<DynamicNode> {

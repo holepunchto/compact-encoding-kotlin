@@ -1,6 +1,28 @@
 package to.holepunch.compactEncoding
 
 /**
+ * A `UByte` in one byte.
+ *
+ * Decoding throws [DecodingException] when the bytes end before the value does.
+ */
+public val uint8: Codec<UByte> =
+  object : Codec<UByte> {
+    override fun preencode(state: State, value: UByte) {
+      state.end += 1
+    }
+
+    override fun encode(state: State, value: UByte) {
+      state.buffer[state.start++] = value.toByte()
+    }
+
+    override fun decode(state: State): UByte {
+      state.ensureRemaining("uint8", 1)
+
+      return state.buffer[state.start++].toUByte()
+    }
+  }
+
+/**
  * A `UShort` in two little-endian bytes.
  *
  * Decoding throws [DecodingException] when the bytes end before the value does.
@@ -159,6 +181,50 @@ public val int: Codec<Long> =
     }
 
     override fun decode(state: State): Long = zigZagDecode(uint.decode(state))
+  }
+
+/**
+ * A `Byte`, zigzagged so that 0, -1, 1 and -2 become 0, 1, 2 and 3, and encoded as a [uint8].
+ *
+ * Decoding throws [DecodingException] when the bytes end before the value does.
+ */
+public val int8: Codec<Byte> =
+  signed(uint8, { zigZagEncode(it.toLong()).toUByte() }, { zigZagDecode(it.toULong()).toByte() })
+
+/**
+ * A `Short`, zigzagged so that 0, -1, 1 and -2 become 0, 1, 2 and 3, and encoded as a [uint16].
+ *
+ * Decoding throws [DecodingException] when the bytes end before the value does.
+ */
+public val int16: Codec<Short> =
+  signed(uint16, { zigZagEncode(it.toLong()).toUShort() }, { zigZagDecode(it.toULong()).toShort() })
+
+/**
+ * An `Int`, zigzagged so that 0, -1, 1 and -2 become 0, 1, 2 and 3, and encoded as a [uint32].
+ *
+ * Decoding throws [DecodingException] when the bytes end before the value does.
+ */
+public val int32: Codec<Int> =
+  signed(uint32, { zigZagEncode(it.toLong()).toUInt() }, { zigZagDecode(it.toULong()).toInt() })
+
+/**
+ * A `Long`, zigzagged so that 0, -1, 1 and -2 become 0, 1, 2 and 3, and encoded as a [uint64].
+ *
+ * Decoding throws [DecodingException] when the bytes end before the value does.
+ */
+public val int64: Codec<Long> = signed(uint64, { zigZagEncode(it) }, { zigZagDecode(it) })
+
+private fun <S, U> signed(unsigned: Codec<U>, zigZag: (S) -> U, unZigZag: (U) -> S): Codec<S> =
+  object : Codec<S> {
+    override fun preencode(state: State, value: S) {
+      unsigned.preencode(state, zigZag(value))
+    }
+
+    override fun encode(state: State, value: S) {
+      unsigned.encode(state, zigZag(value))
+    }
+
+    override fun decode(state: State): S = unZigZag(unsigned.decode(state))
   }
 
 private fun uintWidth(prefix: Int): Int =
